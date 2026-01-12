@@ -16,25 +16,26 @@ program readEV
  character(220) :: parameters
 
  integer(dp) :: n,ne,nsum,ik,jk
- integer(dp) :: na1,na2,nb1,nb2
+ integer(dp) :: na1,na2,nb1,nb2,nas,nbs
 
  
  real(dp) :: t1(2), t2(2),tn(-6:6,2) 
  real(dp) :: g1(2), g2(2),gn(-6:6,2)
 
- real(dp) :: vRe,vIm,E0
+ real(dp) :: vRe,vIm,E0,sum
 
  complex(dp) :: ztemp
 
  real(dp), allocatable    :: coord(:,:)
+ integer(dp), allocatable :: nC2(:)
  integer(dp), allocatable :: npointsBack(:,:)
- real(dp), allocatable :: xk(:),yk(:)
+ real(dp), allocatable :: xk(:,:),yk(:,:)
  real(dp), allocatable :: vcoul(:,:,:)
- complex(dp), allocatable :: z(:,:)
- complex(dp), allocatable :: zPhase(:,:,:)
+ complex(dp), allocatable :: z(:,:,:)
+ complex(dp), allocatable :: zPhase(:,:,:,:)
  real(dp), allocatable :: CoulDiag(:,:)
  real(dp), allocatable :: vEnergy(:)
- complex(dp), allocatable :: zCoul(:,:,:,:)
+ complex(dp), allocatable :: zCoul(:,:,:,:,:,:)
  
 
 
@@ -43,12 +44,13 @@ program readEV
  !----------------------------------------------------------------------
 
  allocate(coord(ndim,3))
+ allocate(nC2(ndim))
 
- allocate(xk(nlatt),yk(nlatt))
- allocate(z(ndim,nlatt))
+ allocate(xk(nlatt,2),yk(nlatt,2))
+ allocate(z(ndim,nlatt,2))
  allocate(vcoul(ndim,ndim,-6:6))
- allocate(zPhase(nlatt,nlatt,-6:6))
- allocate(zCoul(nlatt,nlatt,nlatt,nlatt))
+ allocate(zPhase(nlatt,nlatt,2,-6:6))
+ allocate(zCoul(nlatt,nlatt,nlatt,nlatt,2,2))
  allocate(vEnergy(nlatt))
 
 
@@ -90,8 +92,48 @@ program readEV
  gn(-5,:)=-gn(5,:)
  gn(-6,:)=-gn(6,:)
 
-call WignerSeitzRec(coord,t1,t2)
+call WignerSeitzRec(coord,nC2,t1,t2)
 
+do ne = 1, ndim/2
+write(10,*) coord(ne,1),coord(ne,2)
+enddo
+do ne = ndim/2+1,ndim
+write(11,*) coord(ne,1),coord(ne,2)
+enddo
+
+
+sum=0._dp
+do ne = 1, ndim/2
+sum=sum+coord(ne,1)
+enddo
+sum=sum/real(ndim/2)
+!write(*,*) sum
+sum=0._dp
+do ne = ndim/2+1,ndim
+sum=sum+coord(ne,1)
+enddo
+sum=sum/real(ndim/2)
+!write(*,*) sum
+
+sum=0._dp
+do ne = 1, ndim/2
+sum=sum+coord(ne,2)
+enddo
+sum=sum/real(ndim/2)
+!write(*,*) sum
+sum=0._dp
+do ne = ndim/2+1,ndim
+sum=sum+coord(ne,2)
+enddo
+sum=sum/real(ndim/2)
+!write(*,*) sum
+
+do ne = 1, ndim/2
+write(16,*) coord(nC2(ne),1),coord(nC2(ne),2)
+enddo
+do ne = ndim/2+1,ndim
+write(17,*) coord(nC2(ne),1),coord(nC2(ne),2)
+enddo
 
 !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!! read !!!!!!!
 
@@ -110,7 +152,7 @@ call WignerSeitzRec(coord,t1,t2)
       !!!!!!!!!!!!!
       !!!!! Reduce number of k-points to make diagonalization easier
       !!!!!!!!!!!!!
-      if(FLOAT(IABS(jk)/4).EQ.FLOAT(IABS(jk))/4.0.AND.ik.LT.nwx.AND.jk.LT.nwidth) then
+      if(FLOAT(IABS(jk)/nSpacing).EQ.FLOAT(IABS(jk))/real(nSpacing).AND.ik.LT.nwx.AND.jk.LT.nwidth) then
       READ(8,*) E0
       nsum=nsum+1
       vEnergy(nsum) = E0
@@ -124,8 +166,9 @@ call WignerSeitzRec(coord,t1,t2)
       READ(7,*) vRe,vIm
       
       
-      if(FLOAT(IABS(jk)/4).EQ.FLOAT(IABS(jk))/4.0.AND.ik.LT.nwx.AND.jk.LT.nwidth) then
-      z(ne,nsum) = cmplx(vRe,vIm)
+      if(FLOAT(IABS(jk)/nSpacing).EQ.FLOAT(IABS(jk))/real(nSpacing).AND.ik.LT.nwx.AND.jk.LT.nwidth) then
+      z(ne,nsum,1) = cmplx(vRe,vIm)
+      z(nC2(ne),nsum,2) = cmplx(vRe,vIm)
    
       endif
 
@@ -160,7 +203,10 @@ call WignerSeitzRec(coord,t1,t2)
     nb1=3
     nb2=2
 
-    call MatrixCoulomb(ztemp,zPhase,vcoul,z,na1,na2,nb1,nb2)
+    nas=2
+    nbs=1
+
+    call MatrixCoulomb(ztemp,zPhase,vcoul,z,na1,na2,nb1,nb2,nas,nbs)
 
     write(*,*) ztemp
       
